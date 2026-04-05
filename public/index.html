@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GForms Prefill · Prototype</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Epilogue:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ────────────────────────────────────────────────────
+       DESIGN SYSTEM
+       Aesthetic: "Internal Dev Tool" — slate-dark base,
+       amber/gold accent, monospace data, editorial type.
+    ──────────────────────────────────────────────────── */
+    :root {
+      --bg:         #0d0f14;
+      --bg-2:       #13161f;
+      --bg-3:       #191d28;
+      --border:     #252a38;
+      --border-2:   #2e3447;
+      --accent:     #f5a623;
+      --accent-dim: rgba(245,166,35,0.12);
+      --accent-2:   #3ecf8e;
+      --accent-2-dim: rgba(62,207,142,0.10);
+      --danger:     #f06060;
+      --danger-dim: rgba(240,96,96,0.10);
+      --text:       #dde1ed;
+      --text-2:     #7c849e;
+      --text-3:     #454d66;
+      --mono:       'JetBrains Mono', monospace;
+      --serif:      'Instrument Serif', serif;
+      --sans:       'Epilogue', sans-serif;
+      --r:          8px;
+      --r-lg:       12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Scrollbar ─────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 3px; }
+
+    /* ── Layout ────────────────────────────────────── */
+    .shell {
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      min-height: 100vh;
+    }
+
+    /* ── Left panel — input form ─────────────────── */
+    .panel-left {
+      background: var(--bg-2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .panel-header {
+      padding: 32px 28px 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .wordmark {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .wordmark-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulse 2.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: .5; transform: scale(.8); }
+    }
+    .wordmark-text {
+      font-family: var(--mono);
+      font-size: .75rem;
+      font-weight: 600;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--text-2);
+    }
+
+    .panel-title {
+      font-family: var(--serif);
+      font-size: 1.7rem;
+      color: var(--text);
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+    .panel-title em {
+      font-style: italic;
+      color: var(--accent);
+    }
+    .panel-subtitle {
+      font-size: .82rem;
+      color: var(--text-3);
+      font-weight: 300;
+      line-height: 1.5;
+    }
+
+    /* ── Flow diagram ──────────────────────────────── */
+    .flow {
+      margin: 0 28px 0;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .flow::-webkit-scrollbar { display: none; }
+    .flow-node {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .flow-tag {
+      font-family: var(--mono);
+      font-size: .62rem;
+      font-weight: 500;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border-2);
+      color: var(--text-3);
+      background: var(--bg-3);
+    }
+    .flow-tag.hi { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+    .flow-tag.go { border-color: var(--accent-2); color: var(--accent-2); background: var(--accent-2-dim); }
+    .flow-arr { color: var(--text-3); font-size: .75rem; margin: 0 2px; }
+
+    /* ── Form body ─────────────────────────────────── */
+    .form-body { padding: 28px; flex: 1; }
+
+    .field-group {
+      margin-bottom: 18px;
+      animation: fadeUp .3s ease both;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .field-group:nth-child(1) { animation-delay: .05s; }
+    .field-group:nth-child(2) { animation-delay: .10s; }
+    .field-group:nth-child(3) { animation-delay: .15s; }
+    .field-group:nth-child(4) { animation-delay: .20s; }
+    .field-group:nth-child(5) { animation-delay: .25s; }
+
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+    label {
+      display: block;
+      font-size: .73rem;
+      font-family: var(--mono);
+      font-weight: 500;
+      color: var(--text-2);
+      margin-bottom: 6px;
+      letter-spacing: .04em;
+    }
+    label .req { color: var(--accent); margin-left: 3px; }
+    label .type-hint {
+      float: right;
+      font-size: .62rem;
+      color: var(--text-3);
+      font-weight: 400;
+      letter-spacing: 0;
+    }
+
+    input, textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border-2);
+      border-radius: var(--r);
+      padding: 10px 13px;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: .875rem;
+      outline: none;
+      transition: border-color .18s, box-shadow .18s;
+    }
+    input::placeholder, textarea::placeholder { color: var(--text-3); font-size: .83rem; }
+    input:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+    input.err, textarea.err { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-dim); }
+
+    textarea { min-height: 88px; resize: vertical; line-height: 1.5; }
+
+    .field-hint {
+      font-size: .71rem;
+      color: var(--text-3);
+      margin-top: 5px;
+      font-family: var(--mono);
+    }
+
+    /* ── Submit button ─────────────────────────────── */
+    .submit-row {
+      padding: 20px 28px 28px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-submit {
+      width: 100%;
+      padding: 12px 20px;
+      background: var(--accent);
+      color: #0d0f14;
+      font-family: var(--mono);
+      font-size: .8rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      border: none;
+      border-radius: var(--r);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all .2s;
+    }
+    .btn-submit:hover:not(:disabled) { background: #f8b840; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(245,166,35,.3); }
+    .btn-submit:active:not(:disabled) { transform: translateY(0); }
+    .btn-submit:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+    .submit-shortcut {
+      text-align: center;
+      margin-top: 8px;
+      font-family: var(--mono);
+      font-size: .65rem;
+      color: var(--text-3);
+    }
+    kbd {
+      background: var(--bg-3);
+      border: 1px solid var(--border-2);
+      border-radius: 3px;
+      padding: 1px 5px;
+      font-family: var(--mono);
+    }
+
+    /* ── Right panel — records ─────────────────────── */
+    .panel-right {
+      padding: 32px;
+      overflow-y: auto;
+    }
+
+    .right-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .right-title {
+      font-family: var(--serif);
+      font-size: 1.5rem;
+      color: var(--text);
+    }
+
+    .record-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .record-count {
+      font-family: var(--mono);
+      font-size: .72rem;
+      color: var(--text-3);
+    }
+    .btn-refresh {
+      background: transparent;
+      border: 1px solid var(--border-2);
+      border-radius: var(--r);
+      padding: 5px 12px;
+      color: var(--text-2);
+      font-family: var(--mono);
+      font-size: .7rem;
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .btn-refresh:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Column headers ────────────────────────────── */
+    .col-headers {
+      display: grid;
+      grid-template-columns: 44px 1fr 180px 90px 110px;
+      gap: 12px;
+      padding: 0 14px 8px;
+      margin-bottom: 4px;
+    }
+    .col-h {
+      font-family: var(--mono);
+      font-size: .63rem;
+      font-weight: 600;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--text-3);
+    }
+    .col-h.right { text-align: right; }
+
+    /* ── Record card ───────────────────────────────── */
+    .records-list { display: flex; flex-direction: column; gap: 6px; }
+
+    .record-card {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 44px 1fr 180px 90px 110px;
+      align-items: center;
+      gap: 12px;
+      transition: border-color .18s, background .18s;
+      animation: recordIn .25s ease both;
+    }
+    @keyframes recordIn {
+      from { opacity: 0; transform: translateX(-8px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .record-card:hover { border-color: var(--border-2); background: var(--bg-3); }
+
+    .rec-id {
+      font-family: var(--mono);
+      font-size: .7rem;
+      color: var(--text-3);
+      text-align: center;
+    }
+
+    .rec-body { min-width: 0; }
+    .rec-name {
+      font-weight: 500;
+      font-size: .9rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rec-email {
+      font-family: var(--mono);
+      font-size: .73rem;
+      color: var(--text-2);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rec-location { min-width: 0; }
+    .rec-city {
+      font-size: .82rem;
+      color: var(--text-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rec-phone {
+      font-family: var(--mono);
+      font-size: .72rem;
+      color: var(--text-3);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .rec-date {
+      font-family: var(--mono);
+      font-size: .68rem;
+      color: var(--text-3);
+      line-height: 1.5;
+    }
+
+    .rec-actions { display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
+
+    .btn-prefill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      background: var(--accent-2-dim);
+      border: 1px solid var(--accent-2);
+      border-radius: 6px;
+      color: var(--accent-2);
+      font-family: var(--mono);
+      font-size: .68rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+      letter-spacing: .02em;
+    }
+    .btn-prefill:hover { background: rgba(62,207,142,.2); transform: translateY(-1px); box-shadow: 0 3px 12px rgba(62,207,142,.2); }
+
+    .btn-del {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 10px;
+      background: transparent;
+      border: 1px solid var(--border-2);
+      border-radius: 6px;
+      color: var(--text-3);
+      font-family: var(--mono);
+      font-size: .65rem;
+      cursor: pointer;
+      transition: all .15s;
+      white-space: nowrap;
+    }
+    .btn-del:hover { border-color: var(--danger); color: var(--danger); background: var(--danger-dim); }
+
+    /* ── Empty state ───────────────────────────────── */
+    .empty {
+      text-align: center;
+      padding: 64px 24px;
+      border: 1px dashed var(--border);
+      border-radius: var(--r-lg);
+      animation: fadeUp .4s ease;
+    }
+    .empty-glyph { font-size: 2rem; margin-bottom: 14px; opacity: .4; }
+    .empty-title { font-family: var(--serif); font-size: 1.1rem; color: var(--text-2); margin-bottom: 6px; }
+    .empty-sub { font-size: .8rem; color: var(--text-3); font-family: var(--mono); }
+
+    /* ── Loading ───────────────────────────────────── */
+    .loading-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 40px;
+      color: var(--text-3);
+      font-family: var(--mono);
+      font-size: .78rem;
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--border-2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Error banner ──────────────────────────────── */
+    .err-banner {
+      background: var(--danger-dim);
+      border: 1px solid rgba(240,96,96,.3);
+      border-radius: var(--r);
+      padding: 12px 16px;
+      color: var(--danger);
+      font-family: var(--mono);
+      font-size: .78rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Toast ─────────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--bg-3);
+      border: 1px solid var(--border-2);
+      border-radius: var(--r-lg);
+      padding: 12px 18px;
+      font-size: .82rem;
+      font-family: var(--mono);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 12px 40px rgba(0,0,0,.6);
+      pointer-events: none;
+      transform: translateY(20px);
+      opacity: 0;
+      transition: all .28s cubic-bezier(.34,1.56,.64,1);
+      z-index: 9999;
+      max-width: 360px;
+    }
+    #toast.show { opacity: 1; transform: translateY(0); }
+    #toast.t-ok  { border-color: var(--accent-2); }
+    #toast.t-err { border-color: var(--danger); }
+    #toast.t-inf { border-color: var(--accent); }
+
+    /* ── Responsive ────────────────────────────────── */
+    @media (max-width: 960px) {
+      .shell { grid-template-columns: 1fr; }
+      .panel-left { position: static; height: auto; }
+      .panel-right { padding: 24px 16px; }
+      .col-headers, .record-card { grid-template-columns: 40px 1fr 1fr 90px; }
+      .rec-location { display: none; }
+    }
+    @media (max-width: 640px) {
+      .col-headers, .record-card { grid-template-columns: 40px 1fr 90px; }
+      .rec-date { display: none; }
+      .field-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ══════════════════════════════════════════
+       LEFT PANEL — Data Entry Form
+  ══════════════════════════════════════════ -->
+  <aside class="panel-left">
+
+    <div class="panel-header">
+      <div class="wordmark">
+        <div class="wordmark-dot"></div>
+        <span class="wordmark-text">GForms Prefill · Prototype</span>
+      </div>
+      <h1 class="panel-title">Collect &amp; <em>push</em><br/>to Google Forms</h1>
+      <p class="panel-subtitle">Fill the form → saved to local DB → pre-populate a Google Form with one click.</p>
+    </div>
+
+    <!-- Data flow diagram -->
+    <div class="flow">
+      <div class="flow-node"><span class="flow-tag hi">1 · Form</span></div>
+      <span class="flow-arr">→</span>
+      <div class="flow-node"><span class="flow-tag hi">2 · DB</span></div>
+      <span class="flow-arr">→</span>
+      <div class="flow-node"><span class="flow-tag">3 · List</span></div>
+      <span class="flow-arr">→</span>
+      <div class="flow-node"><span class="flow-tag go">4 · GForm ↗</span></div>
+      <span class="flow-arr">→</span>
+      <div class="flow-node"><span class="flow-tag go">5 · Submit</span></div>
+    </div>
+
+    <!-- Input fields -->
+    <form class="form-body" id="dataForm" onsubmit="return false">
+
+      <div class="field-row">
+        <div class="field-group">
+          <label for="full_name">
+            full_name<span class="req">*</span>
+            <span class="type-hint">string</span>
+          </label>
+          <input
+            id="full_name"
+            type="text"
+            placeholder="e.g. Marvel Sanjaya"
+            autocomplete="name"
+          />
+        </div>
+        <div class="field-group">
+          <label for="email">
+            email<span class="req">*</span>
+            <span class="type-hint">email</span>
+          </label>
+          <input
+            id="email"
+            type="email"
+            placeholder="e.g. user@email.com"
+            autocomplete="email"
+          />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field-group">
+          <label for="phone">
+            phone<span class="req">*</span>
+            <span class="type-hint">string</span>
+          </label>
+          <input
+            id="phone"
+            type="tel"
+            placeholder="e.g. +62 812 3456 7890"
+            autocomplete="tel"
+          />
+        </div>
+        <div class="field-group">
+          <label for="city">
+            city<span class="req">*</span>
+            <span class="type-hint">string</span>
+          </label>
+          <input
+            id="city"
+            type="text"
+            placeholder="e.g. Jakarta"
+            autocomplete="address-level2"
+          />
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="notes">
+          notes
+          <span class="type-hint">paragraph · optional</span>
+        </label>
+        <textarea
+          id="notes"
+          placeholder="Any additional notes or context..."
+        ></textarea>
+        <div class="field-hint">// same fields exist in the linked Google Form</div>
+      </div>
+
+    </form>
+
+    <div class="submit-row">
+      <button class="btn-submit" id="submitBtn" onclick="handleSubmit()">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        SAVE TO DATABASE
+      </button>
+      <div class="submit-shortcut">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></div>
+    </div>
+
+  </aside>
+
+
+  <!-- ══════════════════════════════════════════
+       RIGHT PANEL — Records List
+  ══════════════════════════════════════════ -->
+  <main class="panel-right">
+
+    <div class="right-header">
+      <h2 class="right-title">Saved Records</h2>
+      <div class="record-meta">
+        <span class="record-count" id="recordCount">— records</span>
+        <button class="btn-refresh" onclick="loadRecords()">↺ Refresh</button>
+      </div>
+    </div>
+
+    <!-- Column headers -->
+    <div class="col-headers">
+      <div class="col-h">#</div>
+      <div class="col-h">Name · Email</div>
+      <div class="col-h">City · Phone</div>
+      <div class="col-h">Date</div>
+      <div class="col-h right">Actions</div>
+    </div>
+
+    <!-- Dynamic list -->
+    <div id="recordsList">
+      <div class="loading-row">
+        <div class="spinner"></div>
+        loading records...
+      </div>
+    </div>
+
+  </main>
+</div>
+
+
+<!-- Toast notification -->
+<div id="toast"></div>
+
+
+<script>
+  /* ──────────────────────────────────────────────────────
+     CONFIG
+  ────────────────────────────────────────────────────── */
+  const API = "/api";   // relative — same origin as the Express server
+
+
+  /* ──────────────────────────────────────────────────────
+     TOAST
+  ────────────────────────────────────────────────────── */
+  let _toastTimer;
+  function toast(msg, type = "ok") {
+    const el   = document.getElementById("toast");
+    const icon = { ok: "✓", err: "✕", inf: "→" }[type] ?? "·";
+    el.innerHTML = `<span>${icon}</span><span>${esc(msg)}</span>`;
+    el.className = `show t-${type}`;
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => { el.className = ""; }, 3800);
+  }
+
+
+  /* ──────────────────────────────────────────────────────
+     SUBMIT FORM → POST /api/submissions
+  ────────────────────────────────────────────────────── */
+  async function handleSubmit() {
+    const fields = ["full_name", "email", "phone", "city", "notes"];
+    const values = Object.fromEntries(fields.map(f => [f, document.getElementById(f).value.trim()]));
+
+    // Client-side validation
+    const required = ["full_name", "email", "phone", "city"];
+    let valid = true;
+    required.forEach(f => {
+      const el = document.getElementById(f);
+      if (!values[f]) { el.classList.add("err"); valid = false; }
+      else el.classList.remove("err");
+    });
+    if (!valid) { toast("Please fill in all required fields.", "err"); return; }
+
+    // Email format
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
+      document.getElementById("email").classList.add("err");
+      toast("Enter a valid email address.", "err");
+      return;
+    }
+
+    const btn  = document.getElementById("submitBtn");
+    btn.disabled = true;
+    btn.innerHTML = `<div class="spinner" style="border-color:#0d0f14;border-top-color:#0d0f14;opacity:.5"></div>SAVING...`;
+
+    try {
+      const res  = await fetch(`${API}/submissions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values),
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error);
+
+      toast(`Record #${json.data.id} saved for ${json.data.full_name}`, "ok");
+      clearForm();
+      await loadRecords();
+
+    } catch (err) {
+      toast(err.message, "err");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+        <path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg> SAVE TO DATABASE`;
+    }
+  }
+
+  function clearForm() {
+    ["full_name","email","phone","city","notes"].forEach(id => {
+      const el = document.getElementById(id);
+      el.value = "";
+      el.classList.remove("err");
+    });
+  }
+
+
+  /* ──────────────────────────────────────────────────────
+     LOAD RECORDS → GET /api/submissions
+  ────────────────────────────────────────────────────── */
+  async function loadRecords() {
+    const list = document.getElementById("recordsList");
+
+    try {
+      const res  = await fetch(`${API}/submissions`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error);
+
+      const records = json.data;
+      document.getElementById("recordCount").textContent =
+        `${records.length} record${records.length !== 1 ? "s" : ""}`;
+
+      if (!records.length) {
+        list.innerHTML = `
+          <div class="empty">
+            <div class="empty-glyph">◫</div>
+            <div class="empty-title">No records yet</div>
+            <div class="empty-sub">Submit the form on the left to create your first record.</div>
+          </div>`;
+        return;
+      }
+
+      list.innerHTML = `<div class="records-list">
+        ${records.map((r, i) => renderRecord(r, i)).join("")}
+      </div>`;
+
+    } catch (err) {
+      list.innerHTML = `<div class="err-banner">
+        <span>⚠</span>
+        <span>Could not connect to API. Is the server running on port 3000?<br/>${esc(err.message)}</span>
+      </div>`;
+      document.getElementById("recordCount").textContent = "—";
+    }
+  }
+
+
+  /* ──────────────────────────────────────────────────────
+     RENDER RECORD ROW
+  ────────────────────────────────────────────────────── */
+  function renderRecord(r, i) {
+    const dateStr  = r.created_at ? formatDate(r.created_at) : "—";
+    const delay    = Math.min(i * 35, 300);
+
+    return `
+    <div class="record-card" style="animation-delay:${delay}ms">
+
+      <div class="rec-id">#${r.id}</div>
+
+      <div class="rec-body">
+        <div class="rec-name">${esc(r.full_name)}</div>
+        <div class="rec-email">${esc(r.email)}</div>
+      </div>
+
+      <div class="rec-location">
+        <div class="rec-city">📍 ${esc(r.city)}</div>
+        <div class="rec-phone">${esc(r.phone)}</div>
+      </div>
+
+      <div class="rec-date">${dateStr}</div>
+
+      <div class="rec-actions">
+        <button class="btn-prefill" onclick="openPrefill(${r.id})" title="Open pre-filled Google Form">
+          ↗ Fill GForm
+        </button>
+        <button class="btn-del" onclick="deleteRecord(${r.id})" title="Delete this record">
+          ✕ Delete
+        </button>
+      </div>
+    </div>`;
+  }
+
+
+  /* ──────────────────────────────────────────────────────
+     OPEN PRE-FILLED GOOGLE FORM
+     GET /api/submissions/:id/prefill → { url }
+     The URL is opened in a new tab.
+     The user sees their data already filled in → just clicks Submit.
+  ────────────────────────────────────────────────────── */
+  async function openPrefill(id) {
+    toast("Generating pre-fill URL...", "inf");
+    try {
+      const res  = await fetch(`${API}/submissions/${id}/prefill`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error);
+
+      // Open the pre-filled form in a new tab
+      window.open(json.url, "_blank", "noopener,noreferrer");
+
+      toast(`Google Form pre-filled for ${json.record.full_name} ↗`, "ok");
+      console.info("[prefill url]", json.url);   // handy for debugging
+
+    } catch (err) {
+      toast(`Failed: ${err.message}`, "err");
+    }
+  }
+
+
+  /* ──────────────────────────────────────────────────────
+     DELETE RECORD → DELETE /api/submissions/:id
+  ────────────────────────────────────────────────────── */
+  async function deleteRecord(id) {
+    if (!confirm(`Delete record #${id}? This is irreversible.`)) return;
+
+    try {
+      const res  = await fetch(`${API}/submissions/${id}`, { method: "DELETE" });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error);
+
+      toast(`Record #${id} deleted.`, "ok");
+      await loadRecords();
+    } catch (err) {
+      toast(`Delete failed: ${err.message}`, "err");
+    }
+  }
+
+
+  /* ──────────────────────────────────────────────────────
+     UTILITIES
+  ────────────────────────────────────────────────────── */
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatDate(iso) {
+    try {
+      const d = new Date(iso);
+      return d.toLocaleDateString("en-GB", { day:"2-digit", month:"short", year:"2-digit" })
+             + "\n" + d.toLocaleTimeString("en-GB", { hour:"2-digit", minute:"2-digit" });
+    } catch { return iso; }
+  }
+
+
+  /* ──────────────────────────────────────────────────────
+     INIT
+  ────────────────────────────────────────────────────── */
+  // Ctrl+Enter to submit
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") handleSubmit();
+  });
+
+  // Clear error state on input
+  ["full_name","email","phone","city"].forEach(id => {
+    document.getElementById(id).addEventListener("input", function() {
+      this.classList.remove("err");
+    });
+  });
+
+  // Load records on page ready
+  loadRecords();
+</script>
+
+</body>
+</html>

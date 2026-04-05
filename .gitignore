@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Database file (contains real user data — never commit this)
+submissions.db.json
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
